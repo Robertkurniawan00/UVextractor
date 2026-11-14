@@ -32,7 +32,7 @@ def main():
     
     app = QApplication(sys.argv)
     app.setApplicationName("YouXtractor")
-    app.setOrganizationName("Antigravity")
+    app.setOrganizationName("Robert Kurniawan")
 
     # Load application icon for taskbar and window
     icon_path = os.path.join(BASE_DIR, "assets", "app.ico")
