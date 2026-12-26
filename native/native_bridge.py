@@ -82,8 +82,9 @@ def clean_youtube_title(raw_title: str, uploader: str = "") -> tuple[str, str]:
 
         res = _c_lib.clean_title_native(c_raw, c_upl, out_art, out_tit, buf_size)
         if res == 0:
-            art = out_art.value.decode("utf-8", errors="ignore").strip()
-            tit = out_tit.value.decode("utf-8", errors="ignore").strip()
+            art = re.sub(r"\s+", " ", out_art.value.decode("utf-8", errors="ignore")).strip()
+            tit = re.sub(r"\s+", " ", out_tit.value.decode("utf-8", errors="ignore")).strip()
+            tit = re.sub(r"\s*(?:\(\s*\)|\[\s*\])\s*", " ", tit).strip()
             if tit:
                 return art, tit
 
@@ -169,20 +170,33 @@ def verify_audio_format(filepath: str) -> str:
     return "unknown"
 
 
+_SUBPROCESS_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform.startswith("win") else 0
+_WIN_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
 def sanitize_filename(filename: str) -> str:
-    """Sanitizes filename for Windows filesystem using C engine."""
+    """Sanitizes filename safely for Windows (illegal chars, reserved names, trailing dots, length)."""
+    cleaned = ""
     if _has_c_lib and _c_lib:
         buf_size = 512
         out_clean = ctypes.create_string_buffer(buf_size)
         c_name = filename.encode("utf-8", errors="ignore")
         if _c_lib.sanitize_filename_native(c_name, out_clean, buf_size) == 0:
-            res = out_clean.value.decode("utf-8", errors="ignore").strip()
-            if res:
-                return res
+            cleaned = out_clean.value.decode("utf-8", errors="ignore").strip()
 
-    # Python fallback
-    clean = re.sub(r'[\\/*?:"<>|]', "", filename).strip()
-    return clean
+    if not cleaned:
+        cleaned = re.sub(r'[\\/*?:"<>|]', "", str(filename)).strip()
+
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    if cleaned.upper() in _WIN_RESERVED_NAMES:
+        cleaned = f"_{cleaned}"
+    if len(cleaned) > 150:
+        cleaned = cleaned[:150].rstrip(" .")
+    return cleaned or "audio"
 
 
 def analyze_pcm_cutoff(pcm_bytes: bytes, sample_rate: int = 44100) -> int:
@@ -256,7 +270,13 @@ def generate_spectrogram(audio_path: str, output_png_path: str = None, color: st
         "-frames:v", "1",
         output_png_path
     ]
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    subprocess.run(
+        cmd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=True,
+        creationflags=_SUBPROCESS_FLAGS,
+    )
     return output_png_path
 
 
@@ -264,42 +284,42 @@ def inspect_audio_fidelity(audio_path: str, color_palette: str = "magma", ffmpeg
     """
     Audio frequency distribution analysis:
     1. Generates 2D time-frequency spectrogram plot.
-    2. Runs native Goertzel filter in C to measure upper frequency cutoff shelf.
+    2. Runs Goertzel filter across multiple sample offsets to avoid quiet intros.
     3. Returns technical acoustic metrics.
     """
     if not os.path.exists(audio_path):
         return {"success": False, "error": "Audio file not found."}
+    if not ffmpeg_bin:
+        return {"success": False, "error": "FFmpeg binary is not available."}
 
     # 1. Render spectrogram image
     png_path = generate_spectrogram(audio_path, color=color_palette, ffmpeg_bin=ffmpeg_bin)
 
-    # 2. Extract 3-second PCM audio sample for frequency analysis
-    pcm_slice = b""
-    try:
-        p = subprocess.Popen(
-            [ffmpeg_bin, "-ss", "1", "-t", "3", "-i", audio_path, "-f", "s16le", "-ac", "1", "-ar", "44100", "-"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL
-        )
-        pcm_slice = p.stdout.read()
-        p.wait()
-    except Exception:
-        pass
-
-    if not pcm_slice:
+    # 2. Sample 3-second PCM slices (try mid-track offsets first to skip quiet intros)
+    cutoff_hz = 0
+    for offset in ("20", "10", "1", "0"):
+        pcm_slice = b""
         try:
+            cmd = [ffmpeg_bin]
+            if offset != "0":
+                cmd.extend(["-ss", offset])
+            cmd.extend(["-t", "3", "-i", audio_path, "-f", "s16le", "-ac", "1", "-ar", "44100", "-"])
             p = subprocess.Popen(
-                [ffmpeg_bin, "-t", "3", "-i", audio_path, "-f", "s16le", "-ac", "1", "-ar", "44100", "-"],
+                cmd,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL
+                stderr=subprocess.DEVNULL,
+                creationflags=_SUBPROCESS_FLAGS,
             )
             pcm_slice = p.stdout.read()
-            p.wait()
+            p.wait(timeout=10)
         except Exception:
             pass
-
-    # 3. Analyze upper frequency cutoff
-    cutoff_hz = analyze_pcm_cutoff(pcm_slice, 44100) if pcm_slice else 0
+        if pcm_slice:
+            val = analyze_pcm_cutoff(pcm_slice, 44100)
+            if val > cutoff_hz:
+                cutoff_hz = val
+            if cutoff_hz >= 14000:
+                break
 
     # 4. Technical acoustic classification
     if cutoff_hz >= 20000:
@@ -338,34 +358,84 @@ def inspect_audio_fidelity(audio_path: str, color_palette: str = "magma", ffmpeg
 
 def probe_audio_file(audio_path: str) -> dict:
     """
-    Inspects audio file technical container and frame properties using native C++ binary (audio_probe.exe).
-    Returns dict containing format, bitrate, sample rate, channels, ID3 tags, and cover art status.
+    Inspects audio file container and frame properties using native probe + mutagen enrichment
+    so bitrate, sample rate, duration, tags, and cover art work accurately for ALL formats.
     """
     if not os.path.exists(audio_path):
         return {"valid": False, "error": "File not found"}
 
-    if os.path.isfile(PROBE_EXE):
-        try:
-            res = subprocess.run(
-                [PROBE_EXE, audio_path, "--json"],
-                capture_output=True,
-                text=True,
-                check=False
-            )
-            if res.returncode == 0 and res.stdout.strip():
-                return json.loads(res.stdout)
-        except Exception:
-            pass
-
-    # Pure fallback
-    return {
+    data = {
         "valid": True,
         "format": os.path.splitext(audio_path)[1].lower().replace(".", ""),
         "file_size_bytes": os.path.getsize(audio_path),
         "title": "",
         "artist": "",
         "album": "",
-        "sample_rate": 44100,
+        "sample_rate": 0,
         "bitrate_kbps": 0,
-        "has_cover_art": False
+        "duration_sec": 0.0,
+        "has_cover_art": False,
     }
+
+    if os.path.isfile(PROBE_EXE) and audio_path.lower().endswith(".mp3"):
+        try:
+            res = subprocess.run(
+                [PROBE_EXE, audio_path, "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=8,
+                check=False,
+                creationflags=_SUBPROCESS_FLAGS,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                parsed = json.loads(res.stdout)
+                if isinstance(parsed, dict) and parsed.get("valid"):
+                    data.update(parsed)
+        except Exception:
+            pass
+
+    # Enrich via mutagen for accurate metadata & artwork across MP3, M4A, Opus, OGG, FLAC, WAV
+    try:
+        from mutagen import File as MutagenFile
+        mf = MutagenFile(audio_path)
+        if mf is not None:
+            info = getattr(mf, "info", None)
+            if info is not None:
+                if not data.get("bitrate_kbps") and getattr(info, "bitrate", 0):
+                    data["bitrate_kbps"] = int(round(info.bitrate / 1000))
+                if not data.get("sample_rate"):
+                    sr = getattr(info, "sample_rate", 0)
+                    if not sr and os.path.splitext(audio_path)[1].lower() == ".opus":
+                        sr = 48000  # RFC 7845 Opus internal sample rate
+                    data["sample_rate"] = int(sr) if sr else 0
+                if getattr(info, "length", 0):
+                    data["duration_sec"] = round(float(info.length), 2)
+            ext = os.path.splitext(audio_path)[1].lower()
+            tags = mf.tags or {}
+            if not data.get("has_cover_art"):
+                if ext == ".mp3":
+                    data["has_cover_art"] = any(k.startswith("APIC") for k in tags.keys())
+                elif ext in (".m4a", ".mp4"):
+                    data["has_cover_art"] = "covr" in tags
+                elif ext == ".flac":
+                    data["has_cover_art"] = bool(getattr(mf, "pictures", None))
+                elif ext in (".opus", ".ogg"):
+                    data["has_cover_art"] = "metadata_block_picture" in tags
+            if not data.get("title"):
+                val = tags.get("TIT2") or tags.get("\xa9nam") or tags.get("title")
+                if val:
+                    data["title"] = str(val[0] if isinstance(val, list) else val)
+            if not data.get("artist"):
+                val = tags.get("TPE1") or tags.get("\xa9ART") or tags.get("artist")
+                if val:
+                    data["artist"] = str(val[0] if isinstance(val, list) else val)
+            if not data.get("album"):
+                val = tags.get("TALB") or tags.get("\xa9alb") or tags.get("album")
+                if val:
+                    data["album"] = str(val[0] if isinstance(val, list) else val)
+    except Exception:
+        pass
+
+    return data

@@ -28,9 +28,20 @@ downloads/
 *.flac
 *.wav
 *.webm
+*.part
+*.ytdl
+*.orig.*
+*.temp.*
+
+# Sensitive Auth & Runtime Logs
+cookies.txt
+*.cookies
+crash.log
+*.log
 
 # Temporary Spectrograms & Cache
 youxtractor_cache/
+youxtractor_ui/
 yt_to_mp3_cache/
 *_spectrogram.png
 

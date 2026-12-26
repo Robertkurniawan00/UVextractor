@@ -1,26 +1,46 @@
 import sys
 import os
 import traceback
+from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
 from ui.main_window import MainWindow
+
+
+def _write_crash_log(err_msg: str) -> str:
+    try:
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        log_dir = os.path.join(base, "YouXtractor") if base != os.path.expanduser("~") else os.path.join(base, ".youxtractor")
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, "crash.log")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}]\n{err_msg}\n")
+        return log_path
+    except Exception:
+        return ""
+
 
 def handle_exception(exc_type, exc_value, exc_traceback):
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return
     err_msg = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    log_path = _write_crash_log(err_msg)
     print(f"[FATAL ERROR] {err_msg}", file=sys.stderr)
     try:
-        QMessageBox.critical(
+        from ui.components import show_dialog
+        hint = f"\n\nSaved to: {log_path}" if log_path else ""
+        show_dialog(
             None,
             "Application Error",
-            f"An unexpected error occurred:\n\n{str(exc_value)}\n\nPlease check logs for details."
+            f"An unexpected error occurred:\n\n{exc_value}{hint}",
+            kind="error",
+            details=err_msg,
         )
     except Exception:
         pass

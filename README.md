@@ -2,199 +2,166 @@
 
 <div align="center">
 
-![YouXtractor Banner](assets/app.png)
+![YouXtractor](assets/app.png)
 
-**High-Fidelity Audio Extractor & Mastering Suite**
+**Desktop & CLI YouTube audio extractor with YouTube Music search, mastering, and spectrogram inspection.**
 
-[![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![C Standard](https://img.shields.io/badge/C-C99-00599C.svg)](https://en.cppreference.com/w/c)
-[![C++ Standard](https://img.shields.io/badge/C%2B%2B-C%2B%2B20-00599C.svg)](https://en.cppreference.com/w/cpp)
-[![Node.js](https://img.shields.io/badge/Node.js-v18%2B-339933.svg)](https://nodejs.org/)
-[![GUI Framework](https://img.shields.io/badge/GUI-PyQt6-41CD52.svg)](https://www.riverbankcomputing.com/software/pyqt/)
-[![Audio Engine](https://img.shields.io/badge/Engine-FFmpeg%208.0-007808.svg)](https://ffmpeg.org/)
+[![CI](https://github.com/Robertkurniawan00/YouXtractor/actions/workflows/ci.yml/badge.svg)](https://github.com/Robertkurniawan00/YouXtractor/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GUI: PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52.svg)](https://www.riverbankcomputing.com/software/pyqt/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-*A studio-grade desktop and CLI application to extract, clean, master, and inspect audio streams from YouTube videos and playlists.*
 
 </div>
 
 ---
 
-## Overview
+## Features
 
-Most YouTube audio tools deliver low-bitrate streams or introduce artificial upsampling that inflates file size without acoustic benefit. **YouXtractor** takes a transparent, studio-grade approach:
-- Directly selects the highest-fidelity Opus (~160 kbps) or AAC stream from YouTube servers.
-- Uses **FFmpeg 8.0** with **LAME VBR V0** encoding for perceptual transparency.
-- Employs **EBU R128 Loudness Normalization** (-14 LUFS) to eliminate jarring volume jumps.
-- Uses native **C99** and **C++20** modules for sub-millisecond string sanitization, MPEG sync-word inspection, and Goertzel frequency cutoff detection.
-- Provides a fast, modern **PyQt6 dark studio interface** alongside a full-featured **CLI**.
-
----
-
-## Polyglot Architecture
-
-YouXtractor is designed with high-performance polyglot engineering, combining four languages where each excels:
-
-| Language | Layer | Purpose |
-| :--- | :--- | :--- |
-| **Python 3.10+** | Orchestrator & UI | PyQt6 studio interface, async QThread workers, yt-dlp & FFmpeg pipeline orchestration. |
-| **C99** | Native Engine (`title_cleaner.dll`) | Fast title sanitization (removing tags like `[Official Video]`), Goertzel filter DSP for cutoff shelf calculation, and container magic-byte verification. |
-| **C++20** | Frame & Tag Inspector (`audio_probe.exe`) | Standalone binary parser for ID3v2 frames (`TIT2`, `TPE1`, `APIC` album artwork) and MPEG Layer III frame sync headers (real bitrate, sample rate, Xing/LAME detection). |
-| **JavaScript / Node.js** | Stream Inspector (`stream_inspector.mjs`) | Sub-second oEmbed metadata extraction and stream structure verification without network bloat. |
-
----
-
-## Key Features
-
-- **Pristine Audio Presets**:
-  - `MP3 VBR V0 (~245 kbps)`: Variable bitrate with highest LAME perceptual quality (Recommended).
-  - `MP3 320 kbps (CBR)`: Maximum compatibility for legacy hardware players.
-  - `MP3 192 kbps (CBR)`: Storage-efficient standard MP3.
-  - `Original Audio (Opus / M4A)`: Direct stream-copy extraction with zero re-encoding loss.
-  - `FLAC Lossless` & `WAV (16-bit PCM)`: High-fidelity uncompressed containers.
-- **EBU R128 Loudness Normalization**: Target -14 LUFS / True Peak -1.0 dBTP for uniform listening volume across all tracks.
-- **Smart Title Cleaner**: Native C99 title parser automatically removes YouTube artifacts (`[Official Music Video]`, `4K Remastered`, `HD`, etc.) and formats files as `Artist - Title.mp3`.
-- **Integrated 2D Spectrogram Analyzer**: Visualizes frequency spectrum (0–22 kHz) and calculates high-frequency shelf cutoffs to verify true acoustic quality.
-- **Batch Queue & Playlist Support**: Convert single URLs, compound links, full playlists, or batch-import hundreds of URLs from `.txt` files.
-- **Docked Audio Player**: Built-in mini audio player with scrub bar, volume slider, spectrum modal shortcut, and Explorer reveal.
+- **YouTube Music Search (`Ctrl+K`)**: Search **Songs** (album art, artist, album, duration), **Videos**, or **All YouTube** directly inside the app with one-click **`+ Queue`**, **`Select`**, or **`Convert`**.
+- **Output Presets**:
+  - `MP3 VBR V0` (~245 kbps, recommended)
+  - `MP3 320 kbps` (CBR) & `MP3 192 kbps` (CBR)
+  - `M4A / AAC` (Apple & mobile compatibility)
+  - `Original Audio` (lossless remux to `.opus` / `.m4a` without raw `.webm` output)
+  - `FLAC` (lossless archive) & `WAV` (16-bit PCM)
+- **Audio Mastering & Utilities**:
+  - Optional **EBU R128 loudness normalization** (`-14 LUFS`, True Peak `-1.0 dBTP`)
+  - Optional **clip trimming** (`Start → End`, supports `SS`, `MM:SS`, `HH:MM:SS`)
+  - Automatic metadata cleaning, custom tag editor, and cover art embedding (`mutagen` + FFmpeg)
+  - Filename templates (`Artist - Title`, `Title Only`, `Artist - Title (Year)`)
+  - Automatic cleanup of intermediate `.webm`, `.webp`, `.part`, and temp files
+- **Resilient Downloads**:
+  - Uses `yt-dlp[default]` (including `yt-dlp-ejs`)
+  - Automatic DNS/network retry with IPv4 fallback
+  - Automatic multi-client fallback chain on `HTTP 403 Forbidden`
+  - Optional browser cookies or `cookies.txt` import for bot-check / age-restricted streams
+- **Batch Queue**: Paste URLs, drag-and-drop `.txt` lists, remove individual rows, skip existing files, and retry failed items.
+- **Persistent Library**: Saves settings and up to 200 converted entries in `%APPDATA%\YouXtractor\` with search, format filters, embedded cover art, `Prune Missing`, and copy source URL.
+- **Built-in Player & Spectrogram Analyzer**: Docked audio player (`Space` play/pause, click-to-seek, saved volume) plus 2D time-frequency spectrogram dialog with Goertzel cutoff shelf estimation and PNG export.
+- **Full CLI Parity**: Search, convert, trim, normalize, batch download, and analyze local audio files from the terminal.
 
 ---
 
-## Directory Layout
+## Project Layout
 
-```
+```text
 YouXtractor/
-├── app.py                      # GUI entry point (PyQt6)
-├── cli.py                      # Full-featured Command-Line Interface
-├── build_exe.py                # PyInstaller packaging script
-├── Launch_GUI.bat              # 1-click Windows GUI launcher
-├── Launch_CLI.bat              # 1-click Windows CLI launcher
-├── sample_batch_urls.txt       # Sample batch download URL list
-├── requirements.txt            # Python package requirements
-├── LICENSE                     # MIT License
-├── CONTRIBUTING.md             # Developer contribution guide
+├── app.py                     # PyQt6 GUI entry point & crash logger
+├── cli.py                     # Full-featured CLI
+├── build_exe.py               # Standalone Windows EXE builder (PyInstaller)
+├── Launch_GUI.bat             # Windows GUI launcher
+├── Launch_CLI.bat             # Windows CLI launcher
+├── requirements.txt           # Python dependencies
+├── sample_batch_urls.txt      # Example batch URL list
 │
-├── assets/
-│   ├── app.ico                 # Multi-resolution Windows application icon
-│   └── app.png                 # High-resolution application artwork
-│
+├── assets/                    # Application icon and artwork
 ├── core/
-│   ├── converter.py            # Core conversion pipeline (yt-dlp + FFmpeg)
-│   └── ffmpeg_setup.py         # Static and dynamic FFmpeg discovery
-│
+│   ├── converter.py           # Search, extraction, conversion, trim, tagging, retries
+│   ├── ffmpeg_setup.py        # FFmpeg/FFprobe discovery (PATH, bundle, WinGet, static_ffmpeg)
+│   └── storage.py             # Persistent settings & library history
 ├── native/
-│   ├── title_cleaner.c         # C99 source: metadata cleaner & Goertzel DSP
-│   ├── title_cleaner.dll       # Compiled C99 dynamic library (MinGW GCC)
-│   ├── audio_probe.cpp         # C++20 source: MPEG frame & ID3v2 scanner
-│   ├── audio_probe.exe         # Compiled C++20 binary executable (MinGW G++)
-│   ├── build_native.bat        # MinGW compilation script for C and C++
-│   └── native_bridge.py        # Python ctypes interface with pure fallbacks
-│
-├── tools/
-│   └── stream_inspector.mjs    # Node.js sub-second stream inspector
-│
+│   ├── title_cleaner.c        # C99 title cleaner, header check, filename & Goertzel DSP
+│   ├── title_cleaner.dll      # Compiled C99 library (Windows)
+│   ├── audio_probe.cpp        # C++20 MPEG/ID3v2 inspector
+│   ├── audio_probe.exe        # Compiled C++20 binary (Windows)
+│   ├── build_native.bat       # MinGW-W64 build script
+│   └── native_bridge.py       # ctypes bridge with pure-Python + mutagen fallbacks
+├── tests/
+│   └── test_core.py           # Automated unit tests
 └── ui/
-    ├── main_window.py          # PyQt6 Studio main window
-    ├── components.py           # Reusable widgets (preview card, player, history)
-    ├── spectrogram_dialog.py   # Audio frequency spectrogram visualizer
-    └── styles.py               # Dark theme design system
+    ├── main_window.py         # Sidebar shell & 5 views (Extract, Search, Batch, Library, Settings)
+    ├── components.py          # Reusable widgets, player, search/history rows, dark dialogs
+    ├── spectrogram_dialog.py  # Spectrogram & cutoff analyzer modal
+    ├── icons.py               # Inline HiDPI SVG icon renderer
+    └── styles.py              # Carbon minimal dark theme
 ```
 
 ---
 
-## Installation & Setup
+## Installation
 
 ### Prerequisites
-
-- **Windows 10 / 11** (64-bit)
 - **Python 3.10+**
-- *(Optional)* **MinGW-W64 (GCC / G++)**: If recompiling native C/C++ modules.
-- *(Optional)* **Node.js v18+**: For fast oEmbed stream inspection.
+- **FFmpeg & FFprobe** (recommended on Windows: `winget install Gyan.FFmpeg`)
 
-### 1. Clone the Repository
-
+### Setup
 ```bash
-git clone https://github.com/your-username/youxtractor.git
-cd youxtractor
-```
-
-### 2. Install Dependencies
-
-```bash
+git clone https://github.com/Robertkurniawan00/YouXtractor.git
+cd YouXtractor
 pip install -r requirements.txt
 ```
 
-*(FFmpeg is automatically handled via `static-ffmpeg` if not already on your system PATH).*
-
-### 3. Launching YouXtractor
-
-#### Graphical User Interface (GUI)
-```bash
-python app.py
-```
-*Or double-click `Launch_GUI.bat`.*
-
-#### Command-Line Interface (CLI)
-```bash
-python cli.py --help
-```
-*Or double-click `Launch_CLI.bat`.*
+### Run
+- **GUI:**
+  ```bash
+  python app.py
+  ```
+  *(or double-click `Launch_GUI.bat`)*
+- **CLI:**
+  ```bash
+  python cli.py --help
+  ```
+  *(or double-click `Launch_CLI.bat`)*
 
 ---
 
-## CLI Usage Examples
+## CLI Examples
 
-### 1. Convert Single Video to MP3 V0
 ```bash
-python cli.py "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-```
+# Search YouTube Music and pick a track interactively
+python cli.py --search "Never Gonna Give You Up"
 
-### 2. Convert with EBU R128 Loudness Normalization
-```bash
+# Search YouTube videos instead of songs
+python cli.py -q "Rick Astley live" --mode videos
+
+# Convert single track to MP3 V0 with loudness normalization
 python cli.py "https://www.youtube.com/watch?v=jNQXAC9IVRw" --normalize
-```
 
-### 3. Convert Entire Playlist
-```bash
-python cli.py "https://www.youtube.com/playlist?list=PL..." --preset mp3_320
-```
+# Extract a trimmed clip to M4A
+python cli.py "https://www.youtube.com/watch?v=jNQXAC9IVRw" --preset m4a_aac --clip-start 00:05 --clip-end 00:15
 
-### 4. Process Batch Queue from Text File
-```bash
-python cli.py --batch sample_batch_urls.txt --normalize
-```
+# Batch download from a .txt file, skipping existing tracks
+python cli.py --batch sample_batch_urls.txt --skip-existing
 
-### 5. Inspect Spectrogram & Cutoff of Any Audio File
-```bash
-python cli.py "C:\Path\To\track.mp3"
+# Inspect spectrogram and cutoff frequency of a local audio file
+python cli.py "path/to/track.mp3"
 ```
 
 ---
 
-## Compiling Native Modules
+## Keyboard Shortcuts (GUI)
 
-Precompiled binaries (`title_cleaner.dll` and `audio_probe.exe`) are included. If you modify the C/C++ source code, recompile with:
+| Shortcut | Action |
+| :--- | :--- |
+| `Ctrl+K` | Open Search & focus search box |
+| `Ctrl+Enter` | Start conversion (Extract or Batch Queue) |
+| `Space` | Play / Pause (when not typing in a text field) |
+
+---
+
+## Tests
 
 ```bash
-cd native
-build_native.bat
-cd ..
+python -m unittest discover -s tests -v
 ```
 
 ---
 
-## Building Standalone Executable
-
-To compile a single, zero-dependency `YouXtractor.exe` with bundled FFmpeg, native C/C++ binaries, and embedded multi-resolution icon:
+## Building Standalone Windows Executable
 
 ```bash
 python build_exe.py
 ```
 
-The resulting `YouXtractor.exe` will be generated in the root directory.
+The script bundles FFmpeg, FFprobe, `yt-dlp`, `yt-dlp-ejs`, `mutagen`, native helpers, assets, and the required PyQt6 modules into `YouXtractor.exe`.
+
+If you edit files in `native/`, recompile with MinGW-W64:
+```bash
+cd native && build_native.bat
+```
 
 ---
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Licensed under the [MIT License](LICENSE).

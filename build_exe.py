@@ -21,18 +21,20 @@ def build():
     cpp_exe = os.path.join(BASE_DIR, "native", "audio_probe.exe")
     if not os.path.isfile(c_dll) or not os.path.isfile(cpp_exe):
         print("[INFO] Compiling native C DLL and C++ Audio Probe...")
-        bat_file = os.path.join(BASE_DIR, "native", "build_c.bat")
+        bat_file = os.path.join(BASE_DIR, "native", "build_native.bat")
         subprocess.run(["cmd", "/c", bat_file], cwd=os.path.join(BASE_DIR, "native"))
 
     # 2. Locate static ffmpeg binaries
-    try:
-        import static_ffmpeg
-        static_ffmpeg.add_paths()
-    except Exception:
-        pass
-
-    ffmpeg_exe = shutil.which("ffmpeg")
-    ffprobe_exe = shutil.which("ffprobe")
+    from core.ffmpeg_setup import ensure_ffmpeg
+    ff_info = ensure_ffmpeg(allow_download=True)
+    ffmpeg_exe = ff_info.get("ffmpeg")
+    ffprobe_exe = ff_info.get("ffprobe")
+    if not ffmpeg_exe or not os.path.isfile(ffmpeg_exe):
+        print("[ERROR] FFmpeg binary not found! Install 'static-ffmpeg' or add ffmpeg to PATH before building.")
+        return False
+    if not ffprobe_exe or not os.path.isfile(ffprobe_exe):
+        print("[ERROR] FFprobe binary not found! Install 'static-ffmpeg' or add ffprobe to PATH before building.")
+        return False
     icon_path = os.path.join(BASE_DIR, "assets", "app.ico")
 
     cmd = [
@@ -43,10 +45,15 @@ def build():
         "--clean",
         "--noconfirm",
         "--collect-all=yt_dlp",
-        "--collect-all=PyQt6",
+        "--collect-all=yt_dlp_ejs",
+        "--collect-all=mutagen",
+        "--hidden-import=PyQt6.QtCore",
+        "--hidden-import=PyQt6.QtGui",
+        "--hidden-import=PyQt6.QtWidgets",
+        "--hidden-import=PyQt6.QtMultimedia",
+        "--hidden-import=PyQt6.QtSvg",
         f"--add-binary={c_dll};native",
         f"--add-binary={cpp_exe};native",
-        f"--add-data={os.path.join(BASE_DIR, 'tools', 'stream_inspector.mjs')};tools",
         f"--add-data={os.path.join(BASE_DIR, 'assets')};assets",
     ]
 
@@ -54,12 +61,10 @@ def build():
         cmd.append(f"--icon={icon_path}")
         print(f"[ICON] Bundling application icon: {icon_path}")
 
-    if ffmpeg_exe and os.path.isfile(ffmpeg_exe):
-        cmd.append(f"--add-binary={ffmpeg_exe};.")
-        print(f"[FFmpeg] Bundling FFmpeg binary: {ffmpeg_exe}")
-    if ffprobe_exe and os.path.isfile(ffprobe_exe):
-        cmd.append(f"--add-binary={ffprobe_exe};.")
-        print(f"[FFprobe] Bundling FFprobe binary: {ffprobe_exe}")
+    cmd.append(f"--add-binary={ffmpeg_exe};.")
+    print(f"[FFmpeg] Bundling FFmpeg binary: {ffmpeg_exe}")
+    cmd.append(f"--add-binary={ffprobe_exe};.")
+    print(f"[FFprobe] Bundling FFprobe binary: {ffprobe_exe}")
 
     cmd.append(os.path.join(BASE_DIR, "app.py"))
 
