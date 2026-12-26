@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: [ "3.10", "3.11", "3.12" ]
+        python-version: [ "3.11", "3.12", "3.13" ]
 
     steps:
       - name: Checkout repository
@@ -28,8 +28,7 @@ jobs:
           pip install "yt-dlp[default]>=2026.12.0" "mutagen>=1.47.0" "pillow>=10.0.0"
 
       - name: Syntax check
-        run: |
-          python -m py_compile app.py cli.py build_exe.py core/converter.py core/ffmpeg_setup.py core/storage.py native/native_bridge.py ui/icons.py ui/styles.py ui/components.py ui/spectrogram_dialog.py ui/main_window.py tests/test_core.py
+        run: python -m compileall -q app.py cli.py build_exe.py core native ui tests
 
       - name: Run unit tests
         run: python -m unittest discover -s tests -v

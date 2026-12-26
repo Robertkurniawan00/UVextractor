@@ -160,11 +160,6 @@ QLabel#PageTitle {
     letter-spacing: -0.4px;
 }
 
-QLabel#PageSubtitle {
-    font-size: 12px;
-    color: #71717A;
-}
-
 QLabel#SectionTitle {
     font-size: 10px;
     font-weight: 700;

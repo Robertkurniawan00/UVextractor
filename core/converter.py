@@ -728,7 +728,7 @@ def apply_custom_metadata(
         return filepath
 
     dir_name = os.path.dirname(filepath)
-    base_name, ext = os.path.splitext(filepath)
+    _, ext = os.path.splitext(filepath)
 
     title = tags.get("title", "").strip()
     artist = tags.get("artist", "").strip()
@@ -769,6 +769,8 @@ def apply_custom_metadata(
                     audio["albumartist"] = [artist]
                 if album:
                     audio["album"] = [album]
+                if year:
+                    audio["date"] = [year]
                 audio.save()
                 if os.path.normcase(os.path.abspath(filepath)) != os.path.normcase(os.path.abspath(target_path)):
                     if os.path.exists(target_path):
@@ -798,6 +800,8 @@ def apply_custom_metadata(
         cmd.extend(["-metadata", f"album_artist={artist}"])
     if album:
         cmd.extend(["-metadata", f"album={album}"])
+    if year:
+        cmd.extend(["-metadata", f"date={year}"])
 
     cmd.append(tmp_path)
 
@@ -1005,10 +1009,6 @@ class YouTubeAudioConverter:
         src_abr = primary_audio.get("abr") or highest_abr or 160
         src_asr = primary_audio.get("asr") or 48000
 
-        stream_note = (
-            f"Native YouTube audio stream: {src_codec.upper()} ~{int(src_abr)} kbps ({src_asr} Hz)."
-        )
-
         duration = info.get("duration", 0)
         minutes = int(duration // 60)
         seconds = int(duration % 60)
@@ -1047,7 +1047,6 @@ class YouTubeAudioConverter:
             "src_codec": src_codec,
             "src_bitrate": int(src_abr) if src_abr else 160,
             "src_samplerate": src_asr,
-            "stream_note": stream_note,
             "url": url,
             "raw_info": info
         }

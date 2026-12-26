@@ -131,6 +131,8 @@ def clean_youtube_title(raw_title: str, uploader: str = "") -> tuple[str, str]:
         artist = re.sub(r"\s*-\s*Topic$", "", artist, flags=re.IGNORECASE).strip()
         artist = re.sub(r"\s+Official(?:\s+Channel)?$", "", artist, flags=re.IGNORECASE).strip()
 
+    title = re.sub(r"\s*(?:\(\s*\)|\[\s*\])\s*", " ", title)
+    title = re.sub(r"\s+", " ", title).strip()
     return artist.strip("\"' "), title.strip("\"' ")
 
 

@@ -16,6 +16,8 @@ from core.converter import (
     YouTubeAudioConverter,
     _cleanup_intermediate_files,
     _supports_embed_thumbnail,
+    _ytm_innertube_search,
+    apply_custom_metadata,
     clean_ansi_text,
     clean_youtube_url,
     extract_playlist_only_url,
@@ -26,8 +28,10 @@ from core.converter import (
     is_transient_network_error,
     parse_timecode,
     parse_url_list,
+    search_youtube_music,
 )
-from native.native_bridge import sanitize_filename
+from native import native_bridge
+from native.native_bridge import clean_youtube_title, sanitize_filename, verify_audio_format
 
 
 class TestUrlUtilities(unittest.TestCase):
@@ -208,6 +212,140 @@ class TestConverterSafety(unittest.TestCase):
                 res = conv.download("https://www.youtube.com/watch?v=jNQXAC9IVRw", tmp, preset_key="mp3_vbr0")
             self.assertTrue(res["success"])
             self.assertEqual(seen_clients, [None, ["android_vr", "android", "tv"]])
+
+
+class TestSearchAndNativeHelpers(unittest.TestCase):
+    def test_search_empty_query(self):
+        res = search_youtube_music("   ")
+        self.assertFalse(res["success"])
+        self.assertIn("empty", res["error"].lower())
+
+    def test_innertube_search_parses_songs_and_deduplicates(self):
+        sample_payload = {
+            "contents": {
+                "items": [
+                    {
+                        "musicResponsiveListItemRenderer": {
+                            "playlistItemData": {"videoId": "vid1"},
+                            "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Track One"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Song • Artist A • Album X • 3:45"}]}}},
+                            ],
+                            "thumbnail": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://img/small.jpg"}, {"url": "https://img/big.jpg"}]}}},
+                        }
+                    },
+                    {
+                        "musicResponsiveListItemRenderer": {
+                            "playlistItemData": {"videoId": "vid1"},
+                            "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Duplicate"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Artist A • 3:45"}]}}},
+                            ],
+                        }
+                    },
+                    {
+                        "musicResponsiveListItemRenderer": {
+                            "playlistItemData": {"videoId": "vid2"},
+                            "flexColumns": [
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Live Session"}]}}},
+                                {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Channel B • 1.2M views • 4:10"}]}}},
+                            ],
+                        }
+                    },
+                ]
+            }
+        }
+        fake_resp = MagicMock()
+        fake_resp.raise_for_status.return_value = None
+        fake_resp.json.return_value = sample_payload
+
+        with patch("requests.post", return_value=fake_resp):
+            songs = _ytm_innertube_search("test", mode="songs", max_results=10)
+
+        self.assertEqual(len(songs), 2)
+        self.assertEqual(songs[0]["id"], "vid1")
+        self.assertEqual(songs[0]["title"], "Track One")
+        self.assertEqual(songs[0]["artist"], "Artist A")
+        self.assertEqual(songs[0]["album"], "Album X")
+        self.assertEqual(songs[0]["duration_str"], "3:45")
+        self.assertEqual(songs[0]["thumbnail"], "https://img/big.jpg")
+        self.assertEqual(songs[1]["views_str"], "1.2M views")
+
+    def test_search_falls_back_to_ytdlp_when_innertube_fails(self):
+        fallback_items = [{"id": "abc", "title": "Fallback Song", "artist": "Artist", "url": "https://www.youtube.com/watch?v=abc"}]
+        with patch("core.converter._ytm_innertube_search", side_effect=RuntimeError("boom")), \
+             patch("core.converter._ytdlp_flat_search", return_value=fallback_items) as mock_fb:
+            res = search_youtube_music("my track", mode="songs", max_results=5)
+        self.assertTrue(res["success"])
+        self.assertEqual(res["source"], "ytsearch_fallback")
+        self.assertEqual(res["items"], fallback_items)
+        mock_fb.assert_called_once_with("my track official audio", max_results=5)
+
+    def test_clean_youtube_title_native_and_python_fallback(self):
+        for force_python in (False, True):
+            ctx = patch.object(native_bridge, "_has_c_lib", False) if force_python else patch.object(native_bridge, "_has_c_lib", native_bridge._has_c_lib)
+            with ctx:
+                art, tit = clean_youtube_title("Artist Name - Great Song (Official Music Video) [HD]", "ArtistVEVO")
+                self.assertEqual(art, "Artist Name")
+                self.assertEqual(tit, "Great Song")
+
+                art2, tit2 = clean_youtube_title("Solo Track [Official Audio] ()", "Singer - Topic")
+                self.assertEqual(art2, "Singer")
+                self.assertEqual(tit2, "Solo Track")
+
+    def test_verify_audio_format_magic_bytes(self):
+        samples = {
+            "a.mp3": (b"ID3\x03\x00\x00\x00\x00\x00\x00" + b"\x00" * 16, "mp3"),
+            "b.ogg": (b"OggS\x00\x02" + b"\x00" * 16, "opus"),
+            "c.m4a": (b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00", "m4a"),
+            "d.flac": (b"fLaC\x00\x00\x00\x22" + b"\x00" * 16, "flac"),
+            "e.wav": (b"RIFF\x24\x00\x00\x00WAVEfmt ", "wav"),
+            "f.bin": (b"not audio header bytes", "unknown"),
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for fname, (payload, expected) in samples.items():
+                p = os.path.join(tmp, fname)
+                with open(p, "wb") as f:
+                    f.write(payload)
+                self.assertEqual(verify_audio_format(p), expected, f"Mismatch for {fname}")
+                with patch.object(native_bridge, "_has_c_lib", False):
+                    self.assertEqual(verify_audio_format(p), expected, f"Python fallback mismatch for {fname}")
+
+    def test_apply_custom_metadata_templates_and_year_tag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "raw.mp3")
+            with open(src, "wb") as f:
+                f.write(b"ID3" + b"\x00" * 32)
+
+            recorded_cmds = []
+
+            def fake_run(cmd, **kwargs):
+                recorded_cmds.append(cmd)
+                out_tmp = cmd[-1]
+                with open(out_tmp, "wb") as f:
+                    f.write(b"ID3" + b"\x00" * 64)
+                m = MagicMock()
+                m.returncode = 0
+                return m
+
+            with patch("core.converter.subprocess.run", side_effect=fake_run):
+                out1 = apply_custom_metadata(
+                    src,
+                    {"artist": "Daft Punk", "title": "One More Time", "album": "Discovery", "year": "2001"},
+                    ffmpeg_exe="ffmpeg",
+                    filename_template="{artist} - {title} ({year})",
+                )
+            self.assertEqual(os.path.basename(out1), "Daft Punk - One More Time (2001).mp3")
+            self.assertIn("date=2001", recorded_cmds[0])
+
+            with patch("core.converter.subprocess.run", side_effect=fake_run):
+                out2 = apply_custom_metadata(
+                    out1,
+                    {"artist": "Daft Punk", "title": "One More Time"},
+                    ffmpeg_exe="ffmpeg",
+                    filename_template="{title}",
+                )
+            self.assertEqual(os.path.basename(out2), "One More Time.mp3")
 
 
 class TestStorageRoundTrip(unittest.TestCase):

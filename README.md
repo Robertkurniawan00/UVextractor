@@ -7,7 +7,7 @@
 **Desktop & CLI YouTube audio extractor with YouTube Music search, mastering, and spectrogram inspection.**
 
 [![CI](https://github.com/Robertkurniawan00/UVextractor/actions/workflows/ci.yml/badge.svg)](https://github.com/Robertkurniawan00/UVextractor/actions/workflows/ci.yml)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
 [![GUI: PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52.svg)](https://www.riverbankcomputing.com/software/pyqt/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -81,7 +81,7 @@ UVExtractor/
 ## Installation
 
 ### Prerequisites
-- **Python 3.10+**
+- **Python 3.11+**
 - **FFmpeg & FFprobe** (recommended on Windows: `winget install Gyan.FFmpeg`)
 
 ### Setup
