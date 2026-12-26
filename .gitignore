@@ -9,10 +9,8 @@ dist/
 *.spec
 *.manifest
 
-# Packaged Large Executables
-UVExtractor.exe
-YouXtractor.exe
-YouTube_to_MP3_Converter.exe
+# Packaged Large Executables (root only; keeps native/*.exe)
+/*.exe
 
 # Local Virtual Environments
 .env
@@ -42,10 +40,7 @@ crash.log
 
 # Temporary Spectrograms & Cache
 uvextractor_cache/
-youxtractor_cache/
 uvextractor_ui/
-youxtractor_ui/
-yt_to_mp3_cache/
 *_spectrogram.png
 
 # Keep application assets
