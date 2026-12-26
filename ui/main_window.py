@@ -5,6 +5,7 @@ Views: Extract, Search, Batch Queue, Library, Settings.
 
 import os
 import subprocess
+import sys
 
 from PyQt6.QtCore import Qt, QThread, QTimer, QSize, pyqtSignal
 from PyQt6.QtGui import QColor, QIcon, QKeySequence, QShortcut
@@ -1501,10 +1502,22 @@ class MainWindow(QMainWindow):
             self.lbl_dest_preview.setText(folder)
             self._save_setting("output_dir", folder)
 
+    def _reveal_path(self, path: str, select: bool = False):
+        norm = os.path.normpath(path)
+        if sys.platform.startswith("win"):
+            args = ["explorer", f"/select,{norm}"] if select else ["explorer", norm]
+            subprocess.run(args)
+        elif sys.platform == "darwin":
+            args = ["open", "-R", norm] if select else ["open", norm]
+            subprocess.run(args)
+        else:
+            target = os.path.dirname(norm) if select else norm
+            subprocess.run(["xdg-open", target])
+
     def _open_output_dir(self):
         d = self._current_output_dir()
         if os.path.isdir(d):
-            subprocess.run(["explorer", os.path.normpath(d)])
+            self._reveal_path(d, select=False)
 
     # ------------------------------------------------------------------
     # URL & Metadata Inspection
@@ -1678,6 +1691,9 @@ class MainWindow(QMainWindow):
             t_alb = self.txt_album.text().strip() or "Single"
             if t_tit or t_art:
                 custom_tags = {"title": t_tit, "artist": t_art, "album": t_alb}
+                upload_year = (self.current_video_info or {}).get("upload_year", "")
+                if upload_year:
+                    custom_tags["year"] = str(upload_year)
 
         self.btn_download.setEnabled(False)
         self.btn_download.setText("Processing...")
@@ -1767,10 +1783,16 @@ class MainWindow(QMainWindow):
                 self.last_completed_file = files[0]
                 self.btn_result_play.setVisible(True)
                 self.btn_result_spec.setVisible(True)
-                self._record_history_files(files, preset_key, source_url=self.txt_url.text().strip())
+                self._record_history_files(
+                    files,
+                    preset_key,
+                    source_url=self.txt_url.text().strip(),
+                    artist=self.txt_artist.text().strip() if len(files) == 1 else "",
+                    title=self.txt_title.text().strip() if len(files) == 1 else "",
+                )
                 self.audio_player.play_file(files[0])
                 if self.chk_open_done.isChecked():
-                    subprocess.run(["explorer", f"/select,{os.path.normpath(files[0])}"])
+                    self._reveal_path(files[0], select=True)
         else:
             err = clean_ansi_text(res.get("error", "Unknown error encountered."))
             display_err = res.get("friendly_error") or format_friendly_error(err)
@@ -1930,7 +1952,7 @@ class MainWindow(QMainWindow):
 
     def _on_batch_finished(self, res: dict):
         self.btn_batch_start.setEnabled(True)
-        self.btn_batch_start.setText(f"Convert All ({len(self.batch_urls)} Tracks)")
+        self.btn_batch_start.setText(f"Convert All ({len(self.batch_urls)})")
         self.btn_batch_cancel.setVisible(False)
         self.btn_batch_cancel.setEnabled(True)
         self.btn_retry_failed.setEnabled(bool(self.batch_failed_urls))
@@ -1957,11 +1979,25 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # Library (Persistent History)
     # ------------------------------------------------------------------
-    def _record_history_files(self, files: list, preset: str, source_url: str = ""):
+    def _record_history_files(
+        self,
+        files: list,
+        preset: str,
+        source_url: str = "",
+        artist: str = "",
+        title: str = "",
+    ):
         existing_paths = {os.path.normcase(os.path.abspath(x.get("filepath", ""))) for x in self.history_items}
         for f in files:
             norm_f = os.path.normcase(os.path.abspath(f))
-            entry = build_history_entry(f, preset=preset, source_url=source_url)
+            art, tit = artist, title
+            if not art and not tit:
+                stem = os.path.splitext(os.path.basename(f))[0]
+                if " - " in stem:
+                    art, tit = [p.strip() for p in stem.split(" - ", 1)]
+                else:
+                    tit = stem
+            entry = build_history_entry(f, artist=art, title=tit, preset=preset, source_url=source_url)
             if norm_f in existing_paths:
                 self.history_items = [x for x in self.history_items if os.path.normcase(os.path.abspath(x.get("filepath", ""))) != norm_f]
             self.history_items.insert(0, entry)
@@ -2013,10 +2049,15 @@ class MainWindow(QMainWindow):
         for item in self.history_items:
             fp = item.get("filepath", "")
             ext = (item.get("ext") or os.path.splitext(fp)[1].replace(".", "")).upper()
-            name = os.path.basename(fp).lower()
+            haystack = " ".join((
+                os.path.basename(fp),
+                str(item.get("artist", "")),
+                str(item.get("title", "")),
+                ext,
+            )).lower()
             if filt != "ALL" and ext != filt:
                 continue
-            if query and query not in name:
+            if query and query not in haystack:
                 continue
             matched.append(item)
 
@@ -2100,11 +2141,20 @@ class MainWindow(QMainWindow):
         widget.style().polish(widget)
 
     def closeEvent(self, event):
+        if hasattr(self, "_auto_inspect_timer"):
+            self._auto_inspect_timer.stop()
+        if self.converter:
+            self.converter.cancel()
+        if hasattr(self, "audio_player") and self.audio_player:
+            try:
+                self.audio_player.player.stop()
+            except Exception:
+                pass
         for worker in (self.info_worker, self.search_worker, self.download_worker, self.batch_worker):
             if worker and worker.isRunning():
                 try:
                     worker.quit()
-                    worker.wait(400)
+                    worker.wait(500)
                 except Exception:
                     pass
         super().closeEvent(event)

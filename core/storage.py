@@ -5,6 +5,7 @@ Stores JSON files under %APPDATA%/UVExtractor (or ~/.uvextractor fallback).
 
 import json
 import os
+import tempfile
 from datetime import datetime
 from typing import Any, Dict, List
 
@@ -70,14 +71,30 @@ def load_settings() -> Dict[str, Any]:
     return merged
 
 
-def save_settings(settings: Dict[str, Any]) -> bool:
-    path = _settings_path()
+def _atomic_write_json(path: str, payload: Any) -> bool:
+    """Writes JSON to a temp file in the same directory and atomically replaces target."""
+    tmp_path = ""
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(settings, f, indent=2, ensure_ascii=False)
+        parent = os.path.dirname(os.path.abspath(path))
+        os.makedirs(parent, exist_ok=True)
+        fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
         return True
     except Exception:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
         return False
+
+
+def save_settings(settings: Dict[str, Any]) -> bool:
+    return _atomic_write_json(_settings_path(), settings)
 
 
 def load_history() -> List[Dict[str, Any]]:
@@ -95,14 +112,7 @@ def load_history() -> List[Dict[str, Any]]:
 
 
 def save_history(items: List[Dict[str, Any]], max_items: int = 200) -> bool:
-    path = _history_path()
-    try:
-        trimmed = items[:max_items]
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(trimmed, f, indent=2, ensure_ascii=False)
-        return True
-    except Exception:
-        return False
+    return _atomic_write_json(_history_path(), items[:max_items])
 
 
 def build_history_entry(

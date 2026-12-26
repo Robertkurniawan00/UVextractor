@@ -773,9 +773,7 @@ def apply_custom_metadata(
                     audio["date"] = [year]
                 audio.save()
                 if os.path.normcase(os.path.abspath(filepath)) != os.path.normcase(os.path.abspath(target_path)):
-                    if os.path.exists(target_path):
-                        os.remove(target_path)
-                    shutil.move(filepath, target_path)
+                    os.replace(filepath, target_path)
                     return target_path
                 return filepath
         except Exception:
@@ -812,19 +810,12 @@ def apply_custom_metadata(
     try:
         res = subprocess.run(cmd, **run_kwargs)
         if res.returncode == 0 and os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 0:
+            os.replace(tmp_path, target_path)
             if os.path.normcase(os.path.abspath(filepath)) != os.path.normcase(os.path.abspath(target_path)):
                 try:
                     os.remove(filepath)
                 except Exception:
                     pass
-
-            if os.path.exists(target_path):
-                try:
-                    os.remove(target_path)
-                except Exception:
-                    pass
-
-            shutil.move(tmp_path, target_path)
             return target_path
     except Exception:
         pass
@@ -1521,7 +1512,15 @@ class YouTubeAudioConverter:
                 break
 
             if idx > 0:
-                time.sleep(1.2)  # Cooldown between requests to minimize YouTube bot flags
+                # Interruptible cooldown between requests to minimize YouTube bot flags
+                for _ in range(12):
+                    if self._is_cancelled:
+                        break
+                    time.sleep(0.1)
+                if self._is_cancelled:
+                    if log_callback:
+                        log_callback("Batch download cancelled by user.")
+                    break
 
             current_num = idx + 1
             if overall_callback:

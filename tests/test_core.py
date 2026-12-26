@@ -347,6 +347,42 @@ class TestSearchAndNativeHelpers(unittest.TestCase):
                 )
             self.assertEqual(os.path.basename(out2), "One More Time.mp3")
 
+    def test_apply_custom_metadata_keeps_original_on_ffmpeg_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "orig.mp3")
+            with open(src, "wb") as f:
+                f.write(b"ID3" + b"ORIGINAL")
+
+            fail_res = MagicMock()
+            fail_res.returncode = 1
+            with patch("core.converter.subprocess.run", return_value=fail_res):
+                out = apply_custom_metadata(src, {"artist": "A", "title": "B"}, ffmpeg_exe="ffmpeg")
+            self.assertEqual(out, src)
+            self.assertTrue(os.path.isfile(src))
+            with open(src, "rb") as f:
+                self.assertEqual(f.read(), b"ID3" + b"ORIGINAL")
+
+    def test_download_batch_stops_promptly_when_cancelled(self):
+        import time as _t
+        conv = YouTubeAudioConverter()
+        calls = []
+
+        def fake_download(url, *args, **kwargs):
+            calls.append(url)
+            conv.cancel()
+            return {"success": True, "files": []}
+
+        start = _t.monotonic()
+        with patch.object(conv, "download", side_effect=fake_download):
+            res = conv.download_batch(
+                ["https://youtu.be/aaa", "https://youtu.be/bbb"],
+                output_dir=tempfile.gettempdir(),
+            )
+        elapsed = _t.monotonic() - start
+        self.assertFalse(res["success"])
+        self.assertEqual(calls, ["https://youtu.be/aaa"])
+        self.assertLess(elapsed, 0.8)
+
 
 class TestStorageRoundTrip(unittest.TestCase):
     def test_settings_and_history_persistence(self):
@@ -368,6 +404,8 @@ class TestStorageRoundTrip(unittest.TestCase):
                 loaded = storage.load_history()
                 self.assertEqual(len(loaded), 1)
                 self.assertEqual(loaded[0]["source_url"], "https://www.youtube.com/watch?v=jNQXAC9IVRw")
+                # Confirm atomic writes leave no stray temp files
+                self.assertEqual(sorted(os.listdir(tmp)), ["history.json", "settings.json"])
 
 
 if __name__ == "__main__":
