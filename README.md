@@ -1,12 +1,12 @@
-# YouXtractor
+# UVExtractor
 
 <div align="center">
 
-![YouXtractor](assets/app.png)
+![UVExtractor](assets/app.png)
 
 **Desktop & CLI YouTube audio extractor with YouTube Music search, mastering, and spectrogram inspection.**
 
-[![CI](https://github.com/Robertkurniawan00/YouXtractor/actions/workflows/ci.yml/badge.svg)](https://github.com/Robertkurniawan00/YouXtractor/actions/workflows/ci.yml)
+[![CI](https://github.com/Robertkurniawan00/UVextractor/actions/workflows/ci.yml/badge.svg)](https://github.com/Robertkurniawan00/UVextractor/actions/workflows/ci.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GUI: PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52.svg)](https://www.riverbankcomputing.com/software/pyqt/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -36,7 +36,7 @@
   - Automatic multi-client fallback chain on `HTTP 403 Forbidden`
   - Optional browser cookies or `cookies.txt` import for bot-check / age-restricted streams
 - **Batch Queue**: Paste URLs, drag-and-drop `.txt` lists, remove individual rows, skip existing files, and retry failed items.
-- **Persistent Library**: Saves settings and up to 200 converted entries in `%APPDATA%\YouXtractor\` with search, format filters, embedded cover art, `Prune Missing`, and copy source URL.
+- **Persistent Library**: Saves settings and up to 200 converted entries in `%APPDATA%\UVExtractor\` with search, format filters, embedded cover art, `Prune Missing`, and copy source URL.
 - **Built-in Player & Spectrogram Analyzer**: Docked audio player (`Space` play/pause, click-to-seek, saved volume) plus 2D time-frequency spectrogram dialog with Goertzel cutoff shelf estimation and PNG export.
 - **Full CLI Parity**: Search, convert, trim, normalize, batch download, and analyze local audio files from the terminal.
 
@@ -45,7 +45,7 @@
 ## Project Layout
 
 ```text
-YouXtractor/
+UVExtractor/
 ├── app.py                     # PyQt6 GUI entry point & crash logger
 ├── cli.py                     # Full-featured CLI
 ├── build_exe.py               # Standalone Windows EXE builder (PyInstaller)
@@ -86,8 +86,8 @@ YouXtractor/
 
 ### Setup
 ```bash
-git clone https://github.com/Robertkurniawan00/YouXtractor.git
-cd YouXtractor
+git clone https://github.com/Robertkurniawan00/UVextractor.git
+cd UVextractor
 pip install -r requirements.txt
 ```
 
@@ -153,7 +153,7 @@ python -m unittest discover -s tests -v
 python build_exe.py
 ```
 
-The script bundles FFmpeg, FFprobe, `yt-dlp`, `yt-dlp-ejs`, `mutagen`, native helpers, assets, and the required PyQt6 modules into `YouXtractor.exe`.
+The script bundles FFmpeg, FFprobe, `yt-dlp`, `yt-dlp-ejs`, `mutagen`, native helpers, assets, and the required PyQt6 modules into `UVExtractor.exe`.
 
 If you edit files in `native/`, recompile with MinGW-W64:
 ```bash

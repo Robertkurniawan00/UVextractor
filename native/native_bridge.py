@@ -1,5 +1,5 @@
 """
-Native C Bridge for YouXtractor
+Native C Bridge for UVExtractor
 Loads and interfaces with the compiled C library (title_cleaner.dll).
 Includes pure Python fallbacks for 100% cross-platform compatibility.
 """
@@ -258,7 +258,7 @@ def generate_spectrogram(audio_path: str, output_png_path: str = None, color: st
     Renders high-resolution audio spectrogram with frequency legend using FFmpeg.
     """
     if not output_png_path:
-        cache_dir = os.path.join(tempfile.gettempdir(), "youxtractor_cache")
+        cache_dir = os.path.join(tempfile.gettempdir(), "uvextractor_cache")
         os.makedirs(cache_dir, exist_ok=True)
         base = os.path.splitext(os.path.basename(audio_path))[0]
         output_png_path = os.path.join(cache_dir, f"{base}_{color}.png")

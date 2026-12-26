@@ -1,6 +1,6 @@
 """
-Persistent configuration and conversion history manager for YouXtractor.
-Stores JSON files under %APPDATA%/YouXtractor (or ~/.youxtractor fallback).
+Persistent configuration and conversion history manager for UVExtractor.
+Stores JSON files under %APPDATA%/UVExtractor (or ~/.uvextractor fallback).
 """
 
 import json
@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List
 
 
-DEFAULT_MUSIC_DIR = os.path.join(os.path.expanduser("~"), "Music", "YouXtractor")
+DEFAULT_MUSIC_DIR = os.path.join(os.path.expanduser("~"), "Music", "UVExtractor")
 
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "output_dir": DEFAULT_MUSIC_DIR,
@@ -35,9 +35,9 @@ FILENAME_TEMPLATES = {
 def get_app_data_dir() -> str:
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     if base == os.path.expanduser("~"):
-        path = os.path.join(base, ".youxtractor")
+        path = os.path.join(base, ".uvextractor")
     else:
-        path = os.path.join(base, "YouXtractor")
+        path = os.path.join(base, "UVExtractor")
     os.makedirs(path, exist_ok=True)
     return path
 

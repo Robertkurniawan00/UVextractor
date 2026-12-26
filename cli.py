@@ -44,7 +44,7 @@ TEMPLATE_MAP = {
 
 
 def print_banner():
-    print(f"{BOLD}YouXtractor CLI{RESET}\n")
+    print(f"{BOLD}UVExtractor CLI{RESET}\n")
 
 
 def progress_bar(data):
@@ -90,14 +90,14 @@ def _analyze_spectrogram(audio_path: str):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="YouXtractor - Audio Extractor & YouTube Music Search CLI"
+        description="UVExtractor - Audio Extractor & YouTube Music Search CLI"
     )
     parser.add_argument("url", nargs="?", help="YouTube URL, .txt batch file, or local audio file for spectrogram")
     parser.add_argument("--search", "-q", default=None, help="Search YouTube Music and pick a track to convert")
     parser.add_argument("--mode", choices=["songs", "videos", "all"], default="songs", help="Search filter mode (default: songs)")
     parser.add_argument("--batch", "-b", default=None, help="Path to .txt file containing YouTube URLs")
     parser.add_argument("--preset", choices=list(AUDIO_PRESETS.keys()), default="mp3_vbr0", help="Audio preset (default: mp3_vbr0)")
-    parser.add_argument("--output", "-o", default=os.path.join(os.path.expanduser("~"), "Music", "YouXtractor"), help="Output directory")
+    parser.add_argument("--output", "-o", default=os.path.join(os.path.expanduser("~"), "Music", "UVExtractor"), help="Output directory")
     parser.add_argument("--cookies", type=str, default=None, help="Browser cookies (chrome, edge, firefox, brave) or cookies.txt path")
     parser.add_argument("--normalize", "-n", action="store_true", help="Enable EBU R128 loudness normalization (-14 LUFS)")
     parser.add_argument("--no-clean", action="store_true", help="Disable automatic YouTube title cleaning")

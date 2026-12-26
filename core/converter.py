@@ -73,7 +73,7 @@ def format_friendly_error(err_text: str) -> str:
             "Cannot resolve www.youtube.com (DNS lookup failed).\n\n"
             "Check your internet connection, Wi-Fi, VPN, or DNS settings "
             "(try switching DNS to 1.1.1.1 or 8.8.8.8), and make sure "
-            "Windows Firewall / antivirus is not blocking YouXtractor.exe."
+            "Windows Firewall / antivirus is not blocking UVExtractor.exe."
         )
 
     if any(k in low for k in ("timed out", "connection reset", "connection aborted", "remote end closed")):

@@ -9,11 +9,11 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_NAME = "YouXtractor"
+PROJECT_NAME = "UVExtractor"
 
 def build():
     print("==================================================")
-    print("      YouXtractor - Build Standalone Executable   ")
+    print("      UVExtractor - Build Standalone Executable   ")
     print("==================================================")
     
     # 1. Ensure native C & C++ binaries are compiled

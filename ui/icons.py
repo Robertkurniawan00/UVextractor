@@ -1,5 +1,5 @@
 """
-Crisp vector SVG icon factory for YouXtractor Studio UI.
+Crisp vector SVG icon factory for UVExtractor Studio UI.
 Renders inline SVG markup into HiDPI QPixmaps / QIcons with zero external files.
 """
 

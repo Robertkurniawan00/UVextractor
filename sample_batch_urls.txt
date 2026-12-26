@@ -1,5 +1,5 @@
 # ====================================================================
-# YouXtractor - Sample Batch Download URL List
+# UVExtractor - Sample Batch Download URL List
 # ====================================================================
 # Enter one YouTube video or playlist URL per line.
 # Lines beginning with '#' will be ignored as comments.

@@ -1,5 +1,5 @@
 """
-YouXtractor - Clean Carbon Minimal Design System.
+UVExtractor - Clean Carbon Minimal Design System.
 Flat matte dark surfaces, hairline borders, high-contrast neutral typography, no gradients or clutter.
 """
 

@@ -1,6 +1,6 @@
-# Contributing to YouXtractor
+# Contributing to UVExtractor
 
-Thank you for your interest in contributing to **YouXtractor**.
+Thank you for your interest in contributing to **UVExtractor**.
 
 ## Reporting Bugs
 
@@ -13,8 +13,8 @@ Before opening an issue:
 
 1. Fork the repository and branch from `main`:
    ```bash
-   git clone https://github.com/Robertkurniawan00/YouXtractor.git
-   cd YouXtractor
+   git clone https://github.com/Robertkurniawan00/UVextractor.git
+   cd UVextractor
    git checkout -b feature/my-change
    ```
 2. Install dependencies:

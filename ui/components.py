@@ -1,5 +1,5 @@
 """
-Modern reusable Studio UI components for YouXtractor.
+Modern reusable Studio UI components for UVExtractor.
 Includes ToggleSwitch, UrlDropFrame, VideoPreviewCard, AudioPlayerWidget, and HistoryListItem.
 """
 

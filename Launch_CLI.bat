@@ -1,5 +1,5 @@
 @echo off
-title YouXtractor - Command Line Interface (CLI)
+title UVExtractor - Command Line Interface (CLI)
 cd /d "%~dp0"
 
 python cli.py

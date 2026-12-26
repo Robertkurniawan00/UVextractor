@@ -1,5 +1,5 @@
 """
-YouXtractor - Modern Sidebar Main Window.
+UVExtractor - Modern Sidebar Main Window.
 Views: Extract, Search, Batch Queue, Library, Settings.
 """
 
@@ -63,7 +63,7 @@ def _build_runtime_stylesheet() -> str:
     from PyQt6.QtGui import QPainter, QPixmap
     from PyQt6.QtSvg import QSvgRenderer
 
-    cache_dir = os.path.join(tempfile.gettempdir(), "youxtractor_ui")
+    cache_dir = os.path.join(tempfile.gettempdir(), "uvextractor_ui")
     os.makedirs(cache_dir, exist_ok=True)
     chevron_path = os.path.join(cache_dir, "chevron_down.png")
     if not os.path.isfile(chevron_path):
@@ -251,7 +251,7 @@ class BatchDownloadWorker(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("YouXtractor")
+        self.setWindowTitle("UVExtractor")
         self.resize(1120, 810)
         self.setMinimumSize(960, 700)
 
@@ -398,7 +398,7 @@ class MainWindow(QMainWindow):
         logo.setFixedSize(28, 28)
         brand_row.addWidget(logo)
 
-        lbl_name = QLabel("YouXtractor")
+        lbl_name = QLabel("UVExtractor")
         lbl_name.setObjectName("BrandTitle")
         brand_row.addWidget(lbl_name)
         brand_row.addStretch()

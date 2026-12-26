@@ -1,4 +1,4 @@
-"""Automated unit tests for YouXtractor core logic and native helpers."""
+"""Automated unit tests for UVExtractor core logic and native helpers."""
 
 import os
 import sys

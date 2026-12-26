@@ -15,7 +15,7 @@ from ui.main_window import MainWindow
 def _write_crash_log(err_msg: str) -> str:
     try:
         base = os.environ.get("APPDATA") or os.path.expanduser("~")
-        log_dir = os.path.join(base, "YouXtractor") if base != os.path.expanduser("~") else os.path.join(base, ".youxtractor")
+        log_dir = os.path.join(base, "UVExtractor") if base != os.path.expanduser("~") else os.path.join(base, ".uvextractor")
         os.makedirs(log_dir, exist_ok=True)
         log_path = os.path.join(log_dir, "crash.log")
         with open(log_path, "a", encoding="utf-8") as f:
@@ -51,7 +51,7 @@ def main():
     os.environ["QT_AUTO_SCREEN_SCALE_FACTOR"] = "1"
     
     app = QApplication(sys.argv)
-    app.setApplicationName("YouXtractor")
+    app.setApplicationName("UVExtractor")
     app.setOrganizationName("Robert Kurniawan")
 
     # Load application icon for taskbar and window

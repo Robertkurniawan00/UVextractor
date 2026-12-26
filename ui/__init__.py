@@ -1,1 +1,1 @@
-"""YouXtractor UI components & design system."""
+"""UVExtractor UI components & design system."""
